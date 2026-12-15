@@ -1,134 +1,84 @@
 # FootyCoachZone
-⚽ FootyCoachZone
+# ⚽ FootyCoachZone
 
-Mobilna aplikacija za organizacijo nogometne ekipe, sestavljanje postav in načrtovanje taktik.
+**A mobile football team management application for coaches.**
 
-FootyCoachZone je mobilna aplikacija, namenjena nogometnim trenerjem, ki želijo na enem mestu organizirati svojo ekipo, upravljati igralce, sestavljati nogometne postave, načrtovati taktike in spremljati rezultate tekem skozi sezono.
+FootyCoachZone is a mobile application designed to help football coaches organize their teams, manage players, create formations, plan tactics, and track match results throughout the season.
 
-Aplikacija bo razvita z uporabo tehnologij React Native, Expo, TypeScript in SQLite.
+The application is built with **React Native, Expo, TypeScript, and SQLite**.
 
-📱 Glavne funkcionalnosti
+---
 
-Upravljanje igralcev – dodajanje, urejanje, pregledovanje in brisanje igralcev.
+## 📱 Features
 
-Nogometne formacije – sestavljanje postav s formacijami 4-4-2, 4-3-3 in 3-5-2.
+- **Player Management** – Add, edit, view, and delete players.
+- **Team Formations** – Create football lineups using 4-4-2, 4-3-3, and 3-5-2 formations.
+- **Tactics Planning** – Create, edit, and save tactical plans.
+- **Match Management** – Record match dates, opponents, and results.
+- **Match History** – Review previous matches and team performance.
+- **Football Data API** – Retrieve competition and match information.
+- **Weather API** – Check weather forecasts for match locations.
+- **AI Tactical Assistant** – Generate tactical suggestions based on team information.
+- **Offline Support** – Access locally stored team data without an internet connection.
 
-Načrtovanje taktik – ustvarjanje, urejanje in shranjevanje različnih taktičnih zamisli.
+## 🛠️ Technologies
 
-Upravljanje tekem – beleženje datumov tekem, nasprotnikov in rezultatov.
+| Technology | Purpose |
+|---|---|
+| React Native | Mobile application development |
+| Expo | Development and Android builds |
+| TypeScript | Type-safe programming |
+| SQLite | Local database |
+| Jest | Unit testing |
+| React Native Testing Library | Component testing |
+| ESLint | Code quality |
+| Prettier | Code formatting |
+| Git & GitHub | Version control |
+| GitHub Actions | Continuous Integration |
 
-Zgodovina tekem – pregled preteklih tekem in uspešnosti ekipe.
+## 🗄️ Database
 
-Nogometni API – pridobivanje podatkov o nogometnih tekmovanjih in tekmah.
+The application uses SQLite for local data storage.
 
-Vremenski API – prikaz vremenske napovedi za lokacijo tekme.
+Main database tables:
 
-AI-pomočnik za taktiko – priprava predlogov taktik na podlagi podatkov in želja trenerja.
+- `players` – Player information.
+- `lineups` – Saved team formations.
+- `lineup_players` – Players assigned to lineup positions.
+- `tactics` – Saved tactical plans.
+- `matches` – Match information and results.
+- `api_cache` – Cached football API responses.
+- `weather_cache` – Cached weather information.
 
-Delovanje brez povezave – dostop do lokalno shranjenih podatkov tudi brez internetne povezave.
+The database uses primary keys and foreign keys to maintain relationships between tables.
 
-🛠️ Uporabljene tehnologije
+## 🌐 External APIs
 
-Tehnologija
+### 1. football-data.org
 
-Namen
+Used to retrieve:
+- Football competitions.
+- Match schedules.
+- Team information.
+- Match results.
 
-React Native
+Website: https://www.football-data.org/
 
-Razvoj mobilne aplikacije
+### 2. Open-Meteo
 
-Expo
+Used to retrieve:
+- Weather forecasts.
+- Temperature.
+- Precipitation probability.
+- Wind speed.
 
-Razvojno okolje in izdelava mobilne aplikacije
+Website: https://open-meteo.com/
 
-TypeScript
+API responses are cached in the local SQLite database to reduce unnecessary requests and support offline access.
 
-Bolj varno in pregledno programiranje
+## 📂 Project Structure
 
-SQLite
-
-Lokalna podatkovna baza
-
-Jest
-
-Unit testiranje
-
-React Native Testing Library
-
-Komponentno testiranje
-
-ESLint
-
-Preverjanje kakovosti kode
-
-Prettier
-
-Oblikovanje kode
-
-Git in GitHub
-
-Upravljanje izvorne kode
-
-GitHub Actions
-
-Samodejno preverjanje projekta (CI)
-
-🗄️ Podatkovna baza
-
-Aplikacija uporablja lokalno podatkovno bazo SQLite za shranjevanje podatkov.
-
-Glavne tabele podatkovne baze:
-
-players – podatki o igralcih.
-
-lineups – shranjene nogometne postave.
-
-lineup_players – povezava med igralci in postavami.
-
-tactics – shranjene taktike.
-
-matches – podatki o tekmah in rezultatih.
-
-api_cache – predpomnjeni podatki nogometnega API-ja.
-
-weather_cache – predpomnjeni vremenski podatki.
-
-Tabele so povezane s primarnimi in tujimi ključi, kar omogoča urejeno shranjevanje in povezovanje podatkov.
-
-🌐 Zunanji API-ji
-
-1. football-data.org
-
-API bo uporabljen za pridobivanje:
-
-Nogometnih tekmovanj.
-
-Razporedov tekem.
-
-Podatkov o ekipah.
-
-Rezultatov tekem.
-
-Spletna stran: https://www.football-data.org/
-
-2. Open-Meteo
-
-API bo uporabljen za pridobivanje:
-
-Vremenske napovedi.
-
-Temperature.
-
-Verjetnosti padavin.
-
-Hitrosti vetra.
-
-Spletna stran: https://open-meteo.com/
-
-Podatki obeh API-jev se bodo predpomnili v lokalni podatkovni bazi SQLite. Tako bo aplikacija lahko prikazala zadnje shranjene podatke tudi v primeru nedelovanja internetne povezave.
-
-📂 Struktura projekta
-
+```text
 FootyCoachZone/
 │
 ├── app/
@@ -162,155 +112,157 @@ FootyCoachZone/
 ├── package.json
 ├── app.json
 └── tsconfig.json
+```
 
-🚀 Namestitev projekta
+## 🚀 Installation
 
-Potrebne komponente
+### Requirements
 
-Za razvoj projekta potrebuješ:
+- Node.js
+- npm
+- Expo CLI / Expo tools
+- Android phone or emulator
+- Expo Go (for development)
 
-Node.js
+### Setup
 
-npm
+1. Clone the repository:
 
-Expo
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+```
 
-Android telefon ali emulator
+2. Open the project folder:
 
-Expo Go (samo za razvoj)
-
-Postopek namestitve
-
-Prenesi projekt iz GitHub repozitorija:
-
-git clone NASLOV_TVOJEGA_GITHUB_REPOZITORIJA
-
-Odpri projektno mapo:
-
+```bash
 cd FootyCoachZone
+```
 
-Namesti potrebne odvisnosti:
+3. Install dependencies:
 
+```bash
 npm install
+```
 
-Zaženi razvojni strežnik:
+4. Start the development server:
 
+```bash
 npx expo start
+```
 
-S telefonom skeniraj QR-kodo v aplikaciji Expo Go.
+5. Scan the QR code using Expo Go.
 
-📦 Izdelava Android aplikacije
+## 📦 Android Build
 
-Expo Go se uporablja samo med razvojem.
+Expo Go is used only during development.
 
-Za izdelavo samostojne Android aplikacije se uporablja EAS Build.
+For standalone Android builds, the project uses EAS Build.
 
-Namestitev EAS CLI:
+Install EAS CLI:
 
+```bash
 npm install -g eas-cli
+```
 
-Prijava:
+Log in:
 
+```bash
 eas login
+```
 
-Izdelava Android APK:
+Create an Android APK:
 
+```bash
 eas build --platform android --profile preview
+```
 
-Po končani izdelavi je mogoče datoteko APK namestiti na fizični Android telefon in preveriti delovanje aplikacije.
+The generated APK can be installed and tested on a physical Android device.
 
-🧪 Testiranje
+## 🧪 Testing
 
-Za testiranje projekta se uporabljata Jest in React Native Testing Library.
+The project uses Jest for unit testing and React Native Testing Library for component testing.
 
-Zagon testov:
+Run tests:
 
+```bash
 npm test
+```
 
-Preverjanje kode z ESLint:
+Run ESLint:
 
+```bash
 npm run lint
+```
 
-Preverjanje oblikovanja kode:
+Check code formatting:
 
+```bash
 npm run format:check
+```
 
-Preverjanje TypeScript:
+Check TypeScript:
 
+```bash
 npm run typecheck
+```
 
-Testiranje vključuje preverjanje pravilnosti podatkov, shranjevanja v SQLite, delovanja formacij, obravnave napak API-jev in prikaza komponent.
+## 🔄 Git Workflow
 
-🔄 Upravljanje izvorne kode (Git)
+The project uses Git and GitHub for version control.
 
-Za upravljanje projekta se uporablja Git in GitHub.
+Branches:
 
-Uporabljene veje:
+- `main` – Stable version.
+- `develop` – Development branch.
+- `feature/*` – New features.
+- `fix/*` – Bug fixes.
 
-main – stabilna različica projekta.
+Changes are developed in separate branches and merged through pull requests.
 
-develop – razvojna veja.
+## ⚙️ Continuous Integration
 
-feature/* – razvoj novih funkcionalnosti.
+GitHub Actions is used for Continuous Integration.
 
-fix/* – popravljanje napak.
+The CI workflow automatically checks:
 
-Spremembe se razvijajo v ločenih vejah in se v glavno razvojno vejo združujejo prek zahtev za združitev (Pull Requests).
+- TypeScript errors.
+- ESLint rules.
+- Prettier formatting.
+- Jest tests.
 
-⚙️ Samodejno preverjanje projekta (CI)
+The workflow runs on pushes and pull requests to the main development branches.
 
-Za samodejno preverjanje projekta se uporablja GitHub Actions.
+## 🏗️ Architecture
 
-Ob vsaki spremembi ali zahtevi za združitev se samodejno preverijo:
+The application follows a layered architecture:
 
-Napake TypeScript.
+- **UI Layer** – Screens and reusable components.
+- **Feature Layer** – Application logic.
+- **Repository Layer** – SQLite database operations.
+- **Service Layer** – External API communication.
+- **Database Layer** – Local data storage and migrations.
 
-Pravila ESLint.
+More information can be found in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Oblikovanje kode s Prettier.
+## 🔒 Security
 
-Unit testi z Jest.
+- API credentials must not be committed to the GitHub repository.
+- User-created team data is stored locally.
+- External API responses are validated before being saved.
+- AI-generated tactical suggestions must be reviewed by the coach.
 
-S tem se zagotavlja boljša kakovost in zanesljivost izvorne kode.
+## 🎯 Project Goals
 
-🏗️ Arhitektura aplikacije
+The main goal of FootyCoachZone is to make football team management easier, faster, and more organized.
 
-Aplikacija uporablja večplastno arhitekturo:
+The application aims to replace paper notes with a simple digital solution that helps coaches prepare for matches and manage their teams.
 
-Uporabniški vmesnik (UI) – zasloni in komponente aplikacije.
+## 👨‍💻 Author
 
-Funkcionalna plast – logika posameznih funkcionalnosti.
+**Uroš**
 
-Repository plast – komunikacija z lokalno podatkovno bazo SQLite.
+Project: FootyCoachZone
 
-Service plast – komunikacija z zunanjimi API-ji.
+---
 
-Podatkovna plast – lokalno shranjevanje podatkov in migracije baze.
-
-Več informacij o arhitekturi je na voljo v datoteki ARCHITECTURE.md.
-
-🔒 Varnost
-
-API-ključi in gesla ne smejo biti objavljeni v GitHub repozitoriju.
-
-Podatki ekipe se shranjujejo lokalno na napravi.
-
-Odgovori zunanjih API-jev se preverijo pred shranjevanjem.
-
-Predloge, ki jih ustvari AI, mora pregledati trener.
-
-Uporabniški podatki se ne pošiljajo zunanjim storitvam brez ustrezne potrebe.
-
-🎯 Cilj projekta
-
-Glavni cilj projekta FootyCoachZone je nogometnim trenerjem olajšati organizacijo in načrtovanje dela.
-
-Aplikacija želi nadomestiti papirnate zapiske s preprosto digitalno rešitvijo, ki trenerjem omogoča boljši pregled nad igralci, postavami, taktikami in rezultati tekem.
-
-👨‍💻 Avtor
-
-Uroš
-
-Projekt: FootyCoachZone
-
-FootyCoachZone – Načrtuj ekipo. Pripravi taktiko. Osvoji igro.
+*FootyCoachZone – Plan your team. Prepare your tactics. Play your game.*
