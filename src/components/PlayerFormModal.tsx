@@ -28,8 +28,16 @@ interface PlayerFormModalProps {
   visible: boolean;
   editingPlayer: Player | null;
   existingPlayers: Player[];
+  slotContext?: 'pitch' | 'bench' | null;
+  slotLabel?: string | null;
+  addTargetLabel?: string | null;
+  hasEmptyPitchSlot?: boolean;
   onClose: () => void;
   onSave: (data: Omit<Player, 'id'>) => void;
+  onStartSwap?: () => void;
+  onMoveToBench?: () => void;
+  onPlaceOnEmptySlot?: () => void;
+  onDelete?: () => void;
 }
 
 const EMPTY_FORM: PlayerFormValues = {
@@ -44,8 +52,16 @@ export function PlayerFormModal({
   visible,
   editingPlayer,
   existingPlayers,
+  slotContext = null,
+  slotLabel = null,
+  addTargetLabel = null,
+  hasEmptyPitchSlot = false,
   onClose,
   onSave,
+  onStartSwap,
+  onMoveToBench,
+  onPlaceOnEmptySlot,
+  onDelete,
 }: PlayerFormModalProps) {
   const [values, setValues] = useState<PlayerFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<PlayerValidationErrors>({});
@@ -108,6 +124,8 @@ export function PlayerFormModal({
   }
 
   const isEditing = editingPlayer !== null;
+  const isStarter = isEditing && slotContext === 'pitch';
+  const isBench = isEditing && slotContext === 'bench';
 
   return (
     <Modal
@@ -130,8 +148,12 @@ export function PlayerFormModal({
               </Text>
               <Text style={styles.headerSubtitle}>
                 {isEditing
-                  ? 'Posodobi podatke izbranega igralca.'
-                  : 'Vnesi osnovne podatke novega igralca v ekipi.'}
+                  ? isStarter
+                    ? `Začetna enajsterica${slotLabel ? ` · položaj ${slotLabel}` : ''}`
+                    : 'Rezervni igralec · KLUPA'
+                  : addTargetLabel
+                    ? `Novi igralec bo postavljen na mesto ${addTargetLabel}.`
+                    : 'Novi igralec bo dodan na klop (KLUPA).'}
               </Text>
             </View>
             <Pressable
@@ -152,6 +174,74 @@ export function PlayerFormModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            {isEditing ? (
+              <View style={styles.lineupActionsCard}>
+                <View style={styles.lineupStatusRow}>
+                  <View
+                    style={[
+                      styles.statusDot,
+                      isStarter ? styles.statusDotPitch : styles.statusDotBench,
+                    ]}
+                  />
+                  <Text style={styles.lineupStatusText}>
+                    {isStarter
+                      ? `V začetni enajsterici${slotLabel ? ` (${slotLabel})` : ''}`
+                      : 'Trenutno na klopi'}
+                  </Text>
+                </View>
+
+                <View style={styles.lineupButtonsRow}>
+                  {onStartSwap ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={onStartSwap}
+                      style={({ pressed }) => [
+                        styles.lineupButton,
+                        styles.swapActionButton,
+                        pressed && styles.buttonPressed,
+                      ]}
+                    >
+                      <Text style={styles.swapActionButtonText}>
+                        ⇄ Zamenjaj mesto
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  {isStarter && onMoveToBench ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={onMoveToBench}
+                      style={({ pressed }) => [
+                        styles.lineupButton,
+                        styles.benchActionButton,
+                        pressed && styles.buttonPressed,
+                      ]}
+                    >
+                      <Text style={styles.benchActionButtonText}>
+                        ↓ Na klop
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  {isBench && hasEmptyPitchSlot && onPlaceOnEmptySlot ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={onPlaceOnEmptySlot}
+                      style={({ pressed }) => [
+                        styles.lineupButton,
+                        styles.promoteActionButton,
+                        pressed && styles.buttonPressed,
+                      ]}
+                    >
+                      <Text style={styles.promoteActionButtonText}>
+                        ↑ Na igrišče
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Ime *</Text>
               <TextInput
@@ -292,6 +382,21 @@ export function PlayerFormModal({
                 </Text>
               </Pressable>
             </View>
+
+            {isEditing && onDelete ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onDelete}
+                style={({ pressed }) => [
+                  styles.deleteButton,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.deleteButtonText}>
+                  Izbriši igralca iz ekipe
+                </Text>
+              </Pressable>
+            ) : null}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -309,7 +414,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    maxHeight: '90%',
+    maxHeight: '92%',
     backgroundColor: colors.background,
     borderTopLeftRadius: radii.lg,
     borderTopRightRadius: radii.lg,
@@ -354,7 +459,77 @@ const styles = StyleSheet.create({
   formContent: {
     padding: spacing.lg,
     gap: spacing.md,
-    paddingBottom: spacing.xl + 8,
+    paddingBottom: spacing.xl + 10,
+  },
+  lineupActionsCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.sm,
+    gap: spacing.xs + 2,
+  },
+  lineupStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  statusDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  statusDotPitch: {
+    backgroundColor: colors.accent,
+  },
+  statusDotBench: {
+    backgroundColor: colors.gold,
+  },
+  lineupStatusText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  lineupButtonsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  lineupButton: {
+    flexGrow: 1,
+    minHeight: 40,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  swapActionButton: {
+    backgroundColor: colors.pitchDark,
+    borderColor: colors.accent,
+  },
+  swapActionButtonText: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  benchActionButton: {
+    backgroundColor: colors.goldSoft,
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+  },
+  benchActionButtonText: {
+    color: '#92400E',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  promoteActionButton: {
+    backgroundColor: colors.accentSoft,
+    borderColor: 'rgba(22, 101, 52, 0.25)',
+  },
+  promoteActionButtonText: {
+    color: colors.accentDark,
+    fontSize: 13,
+    fontWeight: '700',
   },
   fieldGroup: {
     gap: 6,
@@ -378,7 +553,7 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
   },
   textArea: {
-    minHeight: 76,
+    minHeight: 72,
   },
   errorText: {
     color: colors.danger,
@@ -456,5 +631,19 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontSize: 15,
     fontWeight: '800',
+  },
+  deleteButton: {
+    minHeight: 42,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteButtonText: {
+    color: colors.danger,
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 });
