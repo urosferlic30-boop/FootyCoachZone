@@ -1,5 +1,5 @@
-// Osnovni tip poti za prihodnjo uvedbo React Navigation.
-// Trenutno aplikacija prikazuje samo začetni zaslon (Home).
+// Osnovni tipi zaslonov za preprosto navigacijo in prihodnjo uvedbo React Navigation.
 export type RootStackParamList = {
   Home: undefined;
+  Players: undefined;
 };

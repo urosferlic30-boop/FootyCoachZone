@@ -1,5 +1,6 @@
 import {
   Platform,
+  Pressable,
   ScrollView,
   StatusBar as NativeStatusBar,
   StyleSheet,
@@ -8,8 +9,14 @@ import {
 } from 'react-native';
 
 import { InfoCard } from '../components/InfoCard';
+import { formatPlayerCount } from '../features/players/constants';
 import { PlannedModule } from '../types/app';
 import { colors, radii, spacing } from '../utils/theme';
+
+interface HomeScreenProps {
+  playerCount: number;
+  onOpenPlayers: () => void;
+}
 
 const PLANNED_MODULES: PlannedModule[] = [
   {
@@ -17,7 +24,7 @@ const PLANNED_MODULES: PlannedModule[] = [
     code: 'IG',
     title: 'Igralci',
     description: 'Urejanje seznama igralcev, številk dresov, igralnih položajev in opomb.',
-    status: 'V načrtu',
+    status: 'Na voljo',
   },
   {
     id: 'lineups',
@@ -44,7 +51,7 @@ const PLANNED_MODULES: PlannedModule[] = [
 
 const TOP_INSET = Platform.OS === 'android' ? (NativeStatusBar.currentHeight ?? 24) : 48;
 
-export function HomeScreen() {
+export function HomeScreen({ playerCount, onOpenPlayers }: HomeScreenProps) {
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -74,27 +81,53 @@ export function HomeScreen() {
                 Načrtuj ekipo  •  Pripravi taktiko  •  Vodi tekme
               </Text>
             </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Odpri modul Igralci"
+              onPress={onOpenPlayers}
+              style={({ pressed }) => [
+                styles.heroCta,
+                pressed && styles.heroCtaPressed,
+              ]}
+            >
+              <Text style={styles.heroCtaText}>Odpri Igralce</Text>
+              <Text style={styles.heroCtaMeta}>
+                {formatPlayerCount(playerCount)} →
+              </Text>
+            </Pressable>
           </View>
         </View>
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Načrtovani moduli</Text>
+            <Text style={styles.sectionTitle}>Moduli aplikacije</Text>
             <Text style={styles.sectionSubtitle}>
-              Funkcionalnosti bomo dodajali postopoma v naslednjih fazah razvoja.
+              Modul Igralci je pripravljen za uporabo; preostale module bomo
+              dodajali postopoma.
             </Text>
           </View>
 
           <View style={styles.cardList}>
-            {PLANNED_MODULES.map((moduleItem) => (
-              <InfoCard
-                key={moduleItem.id}
-                code={moduleItem.code}
-                title={moduleItem.title}
-                description={moduleItem.description}
-                status={moduleItem.status}
-              />
-            ))}
+            {PLANNED_MODULES.map((moduleItem) => {
+              const isPlayersModule = moduleItem.id === 'players';
+              return (
+                <InfoCard
+                  key={moduleItem.id}
+                  code={moduleItem.code}
+                  title={moduleItem.title}
+                  description={moduleItem.description}
+                  status={moduleItem.status}
+                  active={isPlayersModule}
+                  onPress={isPlayersModule ? onOpenPlayers : undefined}
+                  actionLabel={
+                    isPlayersModule
+                      ? `Odpri modul · ${formatPlayerCount(playerCount)} →`
+                      : undefined
+                  }
+                />
+              );
+            })}
           </View>
         </View>
 
@@ -204,6 +237,32 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontSize: 13,
     fontWeight: '600',
+  },
+  heroCta: {
+    marginTop: spacing.xs,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 11,
+    borderRadius: radii.sm,
+  },
+  heroCtaPressed: {
+    opacity: 0.88,
+  },
+  heroCtaText: {
+    color: colors.pitchDark,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  heroCtaMeta: {
+    color: colors.pitchDark,
+    fontSize: 13,
+    fontWeight: '600',
+    opacity: 0.82,
   },
   section: {
     paddingHorizontal: spacing.lg,

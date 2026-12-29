@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radii, spacing } from '../utils/theme';
 
@@ -7,26 +7,61 @@ interface InfoCardProps {
   title: string;
   description: string;
   status: string;
+  onPress?: () => void;
+  active?: boolean;
+  actionLabel?: string;
 }
 
-export function InfoCard({ code, title, description, status }: InfoCardProps) {
-  return (
-    <View style={styles.card}>
-      <View style={styles.badge}>
+export function InfoCard({
+  code,
+  title,
+  description,
+  status,
+  onPress,
+  active = false,
+  actionLabel,
+}: InfoCardProps) {
+  const cardContent = (
+    <>
+      <View style={[styles.badge, active && styles.badgeActive]}>
         <Text style={styles.badgeText}>{code}</Text>
       </View>
 
       <View style={styles.content}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>{title}</Text>
-          <View style={styles.statusPill}>
-            <Text style={styles.statusText}>{status}</Text>
+          <View style={[styles.statusPill, active && styles.statusPillActive]}>
+            <Text style={[styles.statusText, active && styles.statusTextActive]}>
+              {status}
+            </Text>
           </View>
         </View>
         <Text style={styles.description}>{description}</Text>
+        {actionLabel ? (
+          <Text style={styles.actionLabel}>{actionLabel}</Text>
+        ) : null}
       </View>
-    </View>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title} – ${status}`}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.card,
+          active && styles.cardActive,
+          pressed && styles.cardPressed,
+        ]}
+      >
+        {cardContent}
+      </Pressable>
+    );
+  }
+
+  return <View style={styles.card}>{cardContent}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -40,6 +75,14 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
+  cardActive: {
+    borderColor: colors.accent,
+    borderWidth: 1.5,
+  },
+  cardPressed: {
+    opacity: 0.9,
+    backgroundColor: colors.surfaceMuted,
+  },
   badge: {
     width: 42,
     height: 42,
@@ -47,6 +90,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pitchDark,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badgeActive: {
+    backgroundColor: colors.pitchMid,
+    borderWidth: 1,
+    borderColor: colors.accent,
   },
   badgeText: {
     color: colors.accent,
@@ -62,12 +110,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
   title: {
     fontSize: 16,
     fontWeight: '700',
     color: colors.textPrimary,
+    flexShrink: 1,
   },
   statusPill: {
     backgroundColor: colors.accentSoft,
@@ -75,14 +125,26 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radii.pill,
   },
+  statusPillActive: {
+    backgroundColor: colors.pitchDark,
+  },
   statusText: {
     fontSize: 11,
     fontWeight: '600',
     color: colors.accentDark,
   },
+  statusTextActive: {
+    color: colors.accent,
+  },
   description: {
     fontSize: 14,
     lineHeight: 20,
     color: colors.textSecondary,
+  },
+  actionLabel: {
+    marginTop: 4,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.pitchMid,
   },
 });
