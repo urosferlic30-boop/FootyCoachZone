@@ -33,7 +33,7 @@ export function BenchSection({
     <View style={styles.section}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
-          <Text style={styles.title}>KLUPA</Text>
+          <Text style={styles.title}>KLOP</Text>
           <View style={styles.countPill}>
             <Text style={styles.countText}>
               {formatPlayerCount(players.length)}
@@ -43,7 +43,7 @@ export function BenchSection({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Dodaj novega igralca na klop"
+          accessibilityLabel="Dodaj igralca na klop"
           onPress={onPressAddBenchPlayer}
           style={({ pressed }) => [
             styles.addButton,

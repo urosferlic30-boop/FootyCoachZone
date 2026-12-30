@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Alert,
+  FlatList,
   Platform,
   Pressable,
   ScrollView,
@@ -10,19 +11,22 @@ import {
   View,
 } from 'react-native';
 
-import { BenchSection } from '../components/BenchSection';
+import { PlayerCard } from '../components/PlayerCard';
 import { PlayerFormModal } from '../components/PlayerFormModal';
-import { TacticalPitch } from '../components/TacticalPitch';
 import {
   findSlotIdByPlayerId,
-  FORMATIONS,
   getFormation,
-} from '../features/players/formations';
+} from '../features/lineups/formations';
+import {
+  formatPlayerCount,
+  PLAYER_POSITIONS,
+} from '../features/players/constants';
 import {
   FormationId,
-  FormationSlot,
   LineupAssignments,
   Player,
+  PlayerLineupStatus,
+  PlayerPosition,
 } from '../types/player';
 import { colors, radii, spacing } from '../utils/theme';
 
@@ -30,16 +34,14 @@ interface PlayersScreenProps {
   players: Player[];
   formationId: FormationId;
   lineup: LineupAssignments;
+  benchIds: number[];
   onBack: () => void;
-  onChangeFormation: (formationId: FormationId) => void;
-  onAddPlayer: (data: Omit<Player, 'id'>, targetSlotId?: string | null) => void;
+  onAddPlayer: (data: Omit<Player, 'id'>) => void;
   onUpdatePlayer: (id: number, data: Omit<Player, 'id'>) => void;
   onDeletePlayer: (id: number) => void;
-  onMoveToBench: (playerId: number) => void;
-  onPlaceInSlot: (playerId: number, slotId: string) => void;
-  onSwapPlayers: (firstPlayerId: number, secondPlayerId: number) => void;
-  onPlaceOnEmptySlot: (playerId: number) => void;
 }
+
+type PositionFilter = 'ALL' | PlayerPosition;
 
 const TOP_INSET =
   Platform.OS === 'android' ? (NativeStatusBar.currentHeight ?? 24) : 48;
@@ -48,238 +50,119 @@ export function PlayersScreen({
   players,
   formationId,
   lineup,
+  benchIds,
   onBack,
-  onChangeFormation,
   onAddPlayer,
   onUpdatePlayer,
   onDeletePlayer,
-  onMoveToBench,
-  onPlaceInSlot,
-  onSwapPlayers,
-  onPlaceOnEmptySlot,
 }: PlayersScreenProps) {
-  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
-  const [swapMode, setSwapMode] = useState(false);
-
+  const [selectedFilter, setSelectedFilter] = useState<PositionFilter>('ALL');
   const [modalVisible, setModalVisible] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
-  const [addTargetSlot, setAddTargetSlot] = useState<FormationSlot | null>(null);
 
   const activeFormation = useMemo(
     () => getFormation(formationId),
     [formationId]
   );
 
-  const starterIdSet = useMemo(() => {
-    const ids = new Set<number>();
+  const slotLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
     for (const slot of activeFormation.slots) {
-      const assignedId = lineup[slot.id] ?? null;
-      if (assignedId !== null) {
-        ids.add(assignedId);
+      map.set(slot.id, slot.label);
+    }
+    return map;
+  }, [activeFormation]);
+
+  const benchIdSet = useMemo(() => new Set(benchIds), [benchIds]);
+
+  const playerStatusMap = useMemo(() => {
+    const map = new Map<
+      number,
+      { status: PlayerLineupStatus; slotLabel: string | null }
+    >();
+    for (const player of players) {
+      const slotId = findSlotIdByPlayerId(lineup, player.id);
+      if (slotId !== null) {
+        map.set(player.id, {
+          status: 'pitch',
+          slotLabel: slotLabelMap.get(slotId) ?? null,
+        });
+      } else if (benchIdSet.has(player.id)) {
+        map.set(player.id, { status: 'bench', slotLabel: null });
+      } else {
+        map.set(player.id, { status: 'unassigned', slotLabel: null });
       }
     }
-    return ids;
-  }, [activeFormation, lineup]);
+    return map;
+  }, [players, lineup, benchIdSet, slotLabelMap]);
 
-  const benchPlayers = useMemo(
-    () =>
-      players
-        .filter((player) => !starterIdSet.has(player.id))
-        .sort((a, b) => a.shirtNumber - b.shirtNumber),
-    [players, starterIdSet]
-  );
+  const sortedAndFilteredPlayers = useMemo(() => {
+    const filtered =
+      selectedFilter === 'ALL'
+        ? players
+        : players.filter((player) => player.position === selectedFilter);
 
-  const selectedPlayer = useMemo(
-    () =>
-      selectedPlayerId !== null
-        ? (players.find((player) => player.id === selectedPlayerId) ?? null)
-        : null,
-    [players, selectedPlayerId]
-  );
+    return [...filtered].sort((a, b) => a.shirtNumber - b.shirtNumber);
+  }, [players, selectedFilter]);
 
-  const hasEmptyPitchSlot = starterIdSet.size < activeFormation.slots.length;
+  const positionCounts = useMemo(() => {
+    const counts: Record<PlayerPosition, number> = {
+      GOALKEEPER: 0,
+      DEFENDER: 0,
+      MIDFIELDER: 0,
+      FORWARD: 0,
+    };
 
-  const editingSlotId =
+    for (const player of players) {
+      counts[player.position] += 1;
+    }
+
+    return counts;
+  }, [players]);
+
+  const editingStatusInfo =
     editingPlayer !== null
-      ? findSlotIdByPlayerId(lineup, editingPlayer.id)
-      : null;
-  const editingSlot =
-    editingSlotId !== null
-      ? (activeFormation.slots.find((slot) => slot.id === editingSlotId) ??
-        null)
+      ? (playerStatusMap.get(editingPlayer.id) ?? null)
       : null;
 
-  function clearSelection() {
-    setSelectedPlayerId(null);
-    setSwapMode(false);
-  }
-
-  function handleFormationPress(nextFormationId: FormationId) {
-    if (nextFormationId === formationId) {
-      return;
-    }
-    clearSelection();
-    onChangeFormation(nextFormationId);
-  }
-
-  function handleToggleSwapMode() {
-    if (swapMode || selectedPlayerId !== null) {
-      clearSelection();
-    } else {
-      setSwapMode(true);
-    }
-  }
-
-  function openEditModal(player: Player) {
-    setAddTargetSlot(null);
-    setEditingPlayer(player);
+  function openAddModal() {
+    setEditingPlayer(null);
     setModalVisible(true);
   }
 
-  function openAddModal(targetSlot: FormationSlot | null = null) {
-    clearSelection();
-    setEditingPlayer(null);
-    setAddTargetSlot(targetSlot);
+  function openEditModal(player: Player) {
+    setEditingPlayer(player);
     setModalVisible(true);
   }
 
   function closeModal() {
     setModalVisible(false);
     setEditingPlayer(null);
-    setAddTargetSlot(null);
   }
 
-  function handlePitchPlayerPress(player: Player) {
-    if (selectedPlayerId !== null) {
-      if (selectedPlayerId === player.id) {
-        clearSelection();
-      } else {
-        onSwapPlayers(selectedPlayerId, player.id);
-        clearSelection();
-      }
-      return;
-    }
-
-    if (swapMode) {
-      setSelectedPlayerId(player.id);
-      return;
-    }
-
-    openEditModal(player);
-  }
-
-  function handleEmptySlotPress(slot: FormationSlot) {
-    if (selectedPlayerId !== null) {
-      onPlaceInSlot(selectedPlayerId, slot.id);
-      clearSelection();
-      return;
-    }
-
-    openAddModal(slot);
-  }
-
-  function handleBenchPlayerPress(player: Player) {
-    if (selectedPlayerId !== null) {
-      if (selectedPlayerId === player.id) {
-        clearSelection();
-      } else {
-        onSwapPlayers(selectedPlayerId, player.id);
-        clearSelection();
-      }
-      return;
-    }
-
-    if (swapMode) {
-      setSelectedPlayerId(player.id);
-      return;
-    }
-
-    openEditModal(player);
-  }
-
-  function handleBenchQuickSwap(player: Player) {
-    if (selectedPlayerId !== null) {
-      if (selectedPlayerId === player.id) {
-        clearSelection();
-      } else {
-        onSwapPlayers(selectedPlayerId, player.id);
-        clearSelection();
-      }
-      return;
-    }
-
-    if (hasEmptyPitchSlot) {
-      onPlaceOnEmptySlot(player.id);
-      return;
-    }
-
-    setSwapMode(true);
-    setSelectedPlayerId(player.id);
-  }
-
-  function handleSaveModal(data: Omit<Player, 'id'>) {
+  function handleSave(data: Omit<Player, 'id'>) {
     if (editingPlayer) {
       onUpdatePlayer(editingPlayer.id, data);
     } else {
-      onAddPlayer(data, addTargetSlot?.id ?? null);
+      onAddPlayer(data);
     }
     closeModal();
   }
 
-  function handleStartSwapFromModal() {
-    if (!editingPlayer) {
-      return;
-    }
-    const targetId = editingPlayer.id;
-    closeModal();
-    setSwapMode(true);
-    setSelectedPlayerId(targetId);
-  }
-
-  function handleMoveToBenchFromModal() {
-    if (!editingPlayer) {
-      return;
-    }
-    onMoveToBench(editingPlayer.id);
-    closeModal();
-    clearSelection();
-  }
-
-  function handlePlaceOnEmptySlotFromModal() {
-    if (!editingPlayer) {
-      return;
-    }
-    onPlaceOnEmptySlot(editingPlayer.id);
-    closeModal();
-    clearSelection();
-  }
-
-  function handleDeleteFromModal() {
-    if (!editingPlayer) {
-      return;
-    }
-    const target = editingPlayer;
+  function handleDeletePress(player: Player) {
     Alert.alert(
       'Brisanje igralca',
-      `Ali res želiš odstraniti igralca ${target.firstName} ${target.lastName} (#${target.shirtNumber}) iz ekipe?`,
+      `Ali res želiš odstraniti igralca ${player.firstName} ${player.lastName} (#${player.shirtNumber})?`,
       [
         { text: 'Prekliči', style: 'cancel' },
         {
           text: 'Izbriši',
           style: 'destructive',
-          onPress: () => {
-            onDeletePlayer(target.id);
-            closeModal();
-            clearSelection();
-          },
+          onPress: () => onDeletePlayer(player.id),
         },
       ]
     );
   }
-
-  const isSwapActive = swapMode || selectedPlayerId !== null;
-  const selectedIsStarter =
-    selectedPlayer !== null && starterIdSet.has(selectedPlayer.id);
 
   return (
     <View style={styles.screen}>
@@ -300,180 +183,146 @@ export function PlayersScreen({
             <Text style={styles.backButtonText}>← Nazaj</Text>
           </Pressable>
 
-          <View style={styles.summaryPills}>
-            <View style={styles.summaryPillPitch}>
-              <Text style={styles.summaryPillPitchText}>
-                {starterIdSet.size}/{activeFormation.slots.length}
-              </Text>
-            </View>
-            <View style={styles.summaryPillBench}>
-              <Text style={styles.summaryPillBenchText}>
-                Klupa: {benchPlayers.length}
-              </Text>
-            </View>
+          <View style={styles.countPill}>
+            <Text style={styles.countPillText}>
+              {formatPlayerCount(players.length)}
+            </Text>
           </View>
         </View>
 
         <View style={styles.headerBody}>
-          <Text style={styles.title}>Igralci · Postava</Text>
+          <Text style={styles.title}>Igralci</Text>
           <Text style={styles.subtitle}>
-            Taktična tabla · formacija {activeFormation.label}
+            Pregled ekipe, dodajanje novih igralcev ter urejanje številk in
+            položajev.
           </Text>
+        </View>
+
+        <View style={styles.statsRow}>
+          {PLAYER_POSITIONS.map((option) => (
+            <View key={option.value} style={styles.statChip}>
+              <Text style={styles.statValue}>
+                {positionCounts[option.value]}
+              </Text>
+              <Text style={styles.statLabel}>{option.shortLabel}</Text>
+            </View>
+          ))}
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Formation selector and swap toggle */}
-        <View style={styles.controlsBlock}>
-          <View style={styles.controlsTopRow}>
-            <Text style={styles.controlsLabel}>Formacija</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSwapActive }}
-              onPress={handleToggleSwapMode}
-              style={({ pressed }) => [
-                styles.swapModeToggle,
-                isSwapActive && styles.swapModeToggleActive,
-                pressed && styles.buttonPressed,
+      <View style={styles.toolbar}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={openAddModal}
+          style={({ pressed }) => [
+            styles.addButton,
+            pressed && styles.buttonPressed,
+          ]}
+        >
+          <Text style={styles.addButtonText}>+ Dodaj igralca</Text>
+        </Pressable>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: selectedFilter === 'ALL' }}
+            onPress={() => setSelectedFilter('ALL')}
+            style={[
+              styles.filterChip,
+              selectedFilter === 'ALL' && styles.filterChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterChipText,
+                selectedFilter === 'ALL' && styles.filterChipTextActive,
               ]}
             >
-              <Text
+              Vsi ({players.length})
+            </Text>
+          </Pressable>
+
+          {PLAYER_POSITIONS.map((option) => {
+            const isSelected = selectedFilter === option.value;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => setSelectedFilter(option.value)}
                 style={[
-                  styles.swapModeToggleText,
-                  isSwapActive && styles.swapModeToggleTextActive,
+                  styles.filterChip,
+                  isSelected && styles.filterChipActive,
                 ]}
               >
-                {isSwapActive ? '✕ Končaj menjavo' : '⇄ Menjaj mesta'}
-              </Text>
-            </Pressable>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.formationRow}
-          >
-            {FORMATIONS.map((formation) => {
-              const active = formation.id === formationId;
-              return (
-                <Pressable
-                  key={formation.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => handleFormationPress(formation.id)}
+                <Text
                   style={[
-                    styles.formationChip,
-                    active && styles.formationChipActive,
+                    styles.filterChipText,
+                    isSelected && styles.filterChipTextActive,
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.formationChipText,
-                      active && styles.formationChipTextActive,
-                    ]}
-                  >
-                    {formation.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+                  {option.label} ({positionCounts[option.value]})
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
-        {/* Selection / quick instruction banner */}
-        {selectedPlayer ? (
-          <View style={styles.selectionBanner}>
-            <View style={styles.selectionTextWrap}>
-              <Text style={styles.selectionTitle}>
-                Izbran: #{selectedPlayer.shirtNumber} {selectedPlayer.lastName}
-              </Text>
-              <Text style={styles.selectionSubtitle}>
-                {selectedIsStarter
-                  ? 'Pritisni drugo mesto na igrišču ali igralca na klopi za menjavo.'
-                  : 'Pritisni igralca ali prazno mesto na igrišču za vstop v postavo.'}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={clearSelection}
-              style={({ pressed }) => [
-                styles.cancelSelectionButton,
-                pressed && styles.buttonPressed,
-              ]}
-            >
-              <Text style={styles.cancelSelectionText}>Prekliči</Text>
-            </Pressable>
-          </View>
-        ) : swapMode ? (
-          <View style={styles.selectionBanner}>
-            <View style={styles.selectionTextWrap}>
-              <Text style={styles.selectionTitle}>Način menjave mest</Text>
-              <Text style={styles.selectionSubtitle}>
-                Pritisni prvega igralca na igrišču ali na klopi, nato ciljno
-                mesto.
-              </Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.tipBanner}>
-            <Text style={styles.tipText}>
-              Pritisni igralca za urejanje ali »⇄ Menjaj mesta« za premik.
+      <FlatList
+        data={sortedAndFilteredPlayers}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => {
+          const statusInfo = playerStatusMap.get(item.id);
+          return (
+            <PlayerCard
+              player={item}
+              lineupStatus={statusInfo?.status}
+              lineupSlotLabel={statusInfo?.slotLabel ?? null}
+              onEdit={openEditModal}
+              onDelete={handleDeletePress}
+            />
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>
+              {players.length === 0
+                ? 'V ekipi še ni igralcev'
+                : 'Na tem položaju ni igralcev'}
+            </Text>
+            <Text style={styles.emptyDescription}>
+              {players.length === 0
+                ? 'Klikni »+ Dodaj igralca« in dodaj prvega igralca v seznam.'
+                : 'Izberi drug filter ali dodaj novega igralca na ta položaj.'}
             </Text>
           </View>
-        )}
-
-        {/* Portrait tactical football pitch */}
-        <TacticalPitch
-          formation={activeFormation}
-          lineup={lineup}
-          players={players}
-          selectedPlayerId={selectedPlayerId}
-          swapMode={swapMode}
-          onPressPlayer={handlePitchPlayerPress}
-          onPressEmptySlot={handleEmptySlotPress}
-        />
-
-        {/* Bench section */}
-        <BenchSection
-          players={benchPlayers}
-          selectedPlayerId={selectedPlayerId}
-          hasEmptyPitchSlot={hasEmptyPitchSlot}
-          onPressPlayer={handleBenchPlayerPress}
-          onPressSwap={handleBenchQuickSwap}
-          onPressAddBenchPlayer={() => openAddModal(null)}
-        />
-
-        <View style={styles.footerNotice}>
-          <Text style={styles.footerNoticeText}>
-            Postava in podatki igralcev so začasno shranjeni v pomnilniku
-            (React useState).
-          </Text>
-        </View>
-      </ScrollView>
+        }
+        ListFooterComponent={
+          <View style={styles.footerNotice}>
+            <Text style={styles.footerNoticeText}>
+              Spremembe podatkov se samodejno odražajo tudi v modulu Postave.
+              Podatki so začasno shranjeni v pomnilniku (React useState).
+            </Text>
+          </View>
+        }
+      />
 
       <PlayerFormModal
         visible={modalVisible}
         editingPlayer={editingPlayer}
         existingPlayers={players}
-        slotContext={
-          editingPlayer ? (editingSlot ? 'pitch' : 'bench') : null
-        }
-        slotLabel={editingSlot?.label ?? null}
-        addTargetLabel={addTargetSlot?.label ?? null}
-        hasEmptyPitchSlot={hasEmptyPitchSlot}
+        slotContext={editingStatusInfo?.status ?? null}
+        slotLabel={editingStatusInfo?.slotLabel ?? null}
+        addMode="roster"
         onClose={closeModal}
-        onSave={handleSaveModal}
-        onStartSwap={editingPlayer ? handleStartSwapFromModal : undefined}
-        onMoveToBench={editingSlot ? handleMoveToBenchFromModal : undefined}
-        onPlaceOnEmptySlot={
-          editingPlayer && !editingSlot && hasEmptyPitchSlot
-            ? handlePlaceOnEmptySlotFromModal
-            : undefined
-        }
-        onDelete={editingPlayer ? handleDeleteFromModal : undefined}
+        onSave={handleSave}
       />
     </View>
   );
@@ -486,14 +335,14 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: colors.pitchDark,
-    paddingTop: TOP_INSET + spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm + 2,
+    paddingTop: TOP_INSET + spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
     borderBottomLeftRadius: radii.lg,
     borderBottomRightRadius: radii.lg,
     overflow: 'hidden',
     position: 'relative',
-    gap: 6,
+    gap: spacing.sm,
   },
   pitchLineVertical: {
     position: 'absolute',
@@ -505,11 +354,11 @@ const styles = StyleSheet.create({
   },
   pitchCircle: {
     position: 'absolute',
-    right: -48,
-    top: '12%',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    right: -46,
+    top: '20%',
+    width: 130,
+    height: 130,
+    borderRadius: 65,
     borderWidth: 1.5,
     borderColor: colors.pitchLine,
   },
@@ -517,12 +366,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   backButton: {
     backgroundColor: colors.pitchMid,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.16)',
@@ -532,167 +381,133 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  summaryPills: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  summaryPillPitch: {
+  countPill: {
     backgroundColor: 'rgba(34, 197, 94, 0.18)',
     borderWidth: 1,
     borderColor: 'rgba(34, 197, 94, 0.45)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: radii.pill,
   },
-  summaryPillPitchText: {
+  countPillText: {
     color: colors.accent,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  summaryPillBench: {
-    backgroundColor: 'rgba(245, 158, 11, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.45)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
-  },
-  summaryPillBenchText: {
-    color: colors.goldSoft,
     fontSize: 12,
     fontWeight: '700',
   },
   headerBody: {
-    gap: 1,
+    gap: 4,
   },
   title: {
     color: colors.textOnDark,
-    fontSize: 23,
+    fontSize: 28,
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   subtitle: {
     color: colors.textOnDarkMuted,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    lineHeight: 20,
+    maxWidth: 340,
   },
-  scrollContent: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm + 2,
-    paddingBottom: spacing.xl,
-    gap: spacing.sm + 2,
-  },
-  controlsBlock: {
-    gap: spacing.xs + 2,
-  },
-  controlsTopRow: {
+  statsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: 2,
+  },
+  statChip: {
+    flex: 1,
+    minWidth: 62,
+    backgroundColor: colors.pitchMid,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.pitchLine,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    justifyContent: 'space-between',
+  },
+  statValue: {
+    color: colors.accent,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  statLabel: {
+    color: colors.textOnDarkMuted,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  toolbar: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
     gap: spacing.sm,
   },
-  controlsLabel: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.pitchDark,
-    letterSpacing: 0.3,
-  },
-  swapModeToggle: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  swapModeToggleActive: {
+  addButton: {
     backgroundColor: colors.pitchDark,
-    borderColor: '#FACC15',
+    borderRadius: radii.sm,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.pitchMid,
   },
-  swapModeToggleText: {
-    color: colors.pitchDark,
-    fontSize: 12,
-    fontWeight: '700',
+  addButtonText: {
+    color: colors.accent,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
-  swapModeToggleTextActive: {
-    color: '#FACC15',
-  },
-  formationRow: {
+  filterRow: {
     gap: spacing.xs,
-    paddingRight: spacing.xs,
+    paddingRight: spacing.sm,
   },
-  formationChip: {
+  filterChip: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radii.pill,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  formationChipActive: {
+  filterChipActive: {
     backgroundColor: colors.pitchDark,
     borderColor: colors.accent,
   },
-  formationChipText: {
+  filterChipText: {
     color: colors.textSecondary,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  formationChipTextActive: {
-    color: colors.accent,
+  filterChipTextActive: {
+    color: colors.textOnDark,
   },
-  selectionBanner: {
-    backgroundColor: colors.pitchDark,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: '#FACC15',
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  listContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
-  selectionTextWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  selectionTitle: {
-    color: '#FACC15',
-    fontSize: 13.5,
-    fontWeight: '800',
-  },
-  selectionSubtitle: {
-    color: colors.textOnDarkMuted,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  cancelSelectionButton: {
-    backgroundColor: colors.pitchMid,
-    borderRadius: radii.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-  },
-  cancelSelectionText: {
-    color: colors.textOnDark,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  tipBanner: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.sm,
+  emptyState: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.xs,
   },
-  tipText: {
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  emptyDescription: {
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
     textAlign: 'center',
   },
   footerNotice: {
@@ -706,7 +521,7 @@ const styles = StyleSheet.create({
   },
   footerNoticeText: {
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
     color: colors.textSecondary,
     textAlign: 'center',
   },

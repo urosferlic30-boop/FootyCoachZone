@@ -28,6 +28,8 @@ export interface FormationDefinition {
 
 export type LineupAssignments = Record<string, number | null>;
 
+export type PlayerLineupStatus = 'pitch' | 'bench' | 'unassigned';
+
 export interface Player {
   id: number;
   firstName: string;

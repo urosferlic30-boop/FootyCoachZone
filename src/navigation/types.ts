@@ -2,4 +2,5 @@
 export type RootStackParamList = {
   Home: undefined;
   Players: undefined;
+  Lineups: undefined;
 };

@@ -19,6 +19,7 @@ import {
 import {
   Player,
   PlayerFormValues,
+  PlayerLineupStatus,
   PlayerPosition,
   PlayerValidationErrors,
 } from '../types/player';
@@ -28,8 +29,9 @@ interface PlayerFormModalProps {
   visible: boolean;
   editingPlayer: Player | null;
   existingPlayers: Player[];
-  slotContext?: 'pitch' | 'bench' | null;
+  slotContext?: PlayerLineupStatus | null;
   slotLabel?: string | null;
+  addMode?: 'roster' | 'pitch' | 'bench';
   addTargetLabel?: string | null;
   hasEmptyPitchSlot?: boolean;
   onClose: () => void;
@@ -37,6 +39,7 @@ interface PlayerFormModalProps {
   onStartSwap?: () => void;
   onMoveToBench?: () => void;
   onPlaceOnEmptySlot?: () => void;
+  onRemoveFromLineup?: () => void;
   onDelete?: () => void;
 }
 
@@ -54,6 +57,7 @@ export function PlayerFormModal({
   existingPlayers,
   slotContext = null,
   slotLabel = null,
+  addMode = 'roster',
   addTargetLabel = null,
   hasEmptyPitchSlot = false,
   onClose,
@@ -61,6 +65,7 @@ export function PlayerFormModal({
   onStartSwap,
   onMoveToBench,
   onPlaceOnEmptySlot,
+  onRemoveFromLineup,
   onDelete,
 }: PlayerFormModalProps) {
   const [values, setValues] = useState<PlayerFormValues>(EMPTY_FORM);
@@ -126,6 +131,13 @@ export function PlayerFormModal({
   const isEditing = editingPlayer !== null;
   const isStarter = isEditing && slotContext === 'pitch';
   const isBench = isEditing && slotContext === 'bench';
+  const isUnassigned = isEditing && slotContext === 'unassigned';
+  const hasLineupActionButtons = Boolean(
+    onStartSwap ||
+      (isStarter && onMoveToBench) ||
+      (isBench && hasEmptyPitchSlot && onPlaceOnEmptySlot) ||
+      ((isStarter || isBench) && onRemoveFromLineup)
+  );
 
   return (
     <Modal
@@ -150,10 +162,16 @@ export function PlayerFormModal({
                 {isEditing
                   ? isStarter
                     ? `Začetna enajsterica${slotLabel ? ` · položaj ${slotLabel}` : ''}`
-                    : 'Rezervni igralec · KLUPA'
-                  : addTargetLabel
-                    ? `Novi igralec bo postavljen na mesto ${addTargetLabel}.`
-                    : 'Novi igralec bo dodan na klop (KLUPA).'}
+                    : isBench
+                      ? 'Rezervni igralec · Klop'
+                      : isUnassigned
+                        ? 'Igralec še ni vključen v postavo'
+                        : 'Urejanje podatkov igralca'
+                  : addMode === 'pitch' && addTargetLabel
+                    ? `Novi igralec bo dodan v ekipo in na mesto ${addTargetLabel}.`
+                    : addMode === 'bench'
+                      ? 'Novi igralec bo dodan v ekipo in na klop.'
+                      : 'Novi igralec bo dodan v seznam igralcev ekipe.'}
               </Text>
             </View>
             <Pressable
@@ -174,71 +192,95 @@ export function PlayerFormModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {isEditing ? (
+            {isEditing && slotContext ? (
               <View style={styles.lineupActionsCard}>
                 <View style={styles.lineupStatusRow}>
                   <View
                     style={[
                       styles.statusDot,
-                      isStarter ? styles.statusDotPitch : styles.statusDotBench,
+                      isStarter
+                        ? styles.statusDotPitch
+                        : isBench
+                          ? styles.statusDotBench
+                          : styles.statusDotUnassigned,
                     ]}
                   />
                   <Text style={styles.lineupStatusText}>
                     {isStarter
                       ? `V začetni enajsterici${slotLabel ? ` (${slotLabel})` : ''}`
-                      : 'Trenutno na klopi'}
+                      : isBench
+                        ? 'Trenutno na klopi'
+                        : 'Ni vključen v postavo'}
                   </Text>
                 </View>
 
-                <View style={styles.lineupButtonsRow}>
-                  {onStartSwap ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={onStartSwap}
-                      style={({ pressed }) => [
-                        styles.lineupButton,
-                        styles.swapActionButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                    >
-                      <Text style={styles.swapActionButtonText}>
-                        ⇄ Zamenjaj mesto
-                      </Text>
-                    </Pressable>
-                  ) : null}
+                {hasLineupActionButtons ? (
+                  <View style={styles.lineupButtonsRow}>
+                    {onStartSwap ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={onStartSwap}
+                        style={({ pressed }) => [
+                          styles.lineupButton,
+                          styles.swapActionButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                      >
+                        <Text style={styles.swapActionButtonText}>
+                          ⇄ Zamenjaj mesto
+                        </Text>
+                      </Pressable>
+                    ) : null}
 
-                  {isStarter && onMoveToBench ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={onMoveToBench}
-                      style={({ pressed }) => [
-                        styles.lineupButton,
-                        styles.benchActionButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                    >
-                      <Text style={styles.benchActionButtonText}>
-                        ↓ Na klop
-                      </Text>
-                    </Pressable>
-                  ) : null}
+                    {isStarter && onMoveToBench ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={onMoveToBench}
+                        style={({ pressed }) => [
+                          styles.lineupButton,
+                          styles.benchActionButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                      >
+                        <Text style={styles.benchActionButtonText}>
+                          ↓ Na klop
+                        </Text>
+                      </Pressable>
+                    ) : null}
 
-                  {isBench && hasEmptyPitchSlot && onPlaceOnEmptySlot ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={onPlaceOnEmptySlot}
-                      style={({ pressed }) => [
-                        styles.lineupButton,
-                        styles.promoteActionButton,
-                        pressed && styles.buttonPressed,
-                      ]}
-                    >
-                      <Text style={styles.promoteActionButtonText}>
-                        ↑ Na igrišče
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
+                    {isBench && hasEmptyPitchSlot && onPlaceOnEmptySlot ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={onPlaceOnEmptySlot}
+                        style={({ pressed }) => [
+                          styles.lineupButton,
+                          styles.promoteActionButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                      >
+                        <Text style={styles.promoteActionButtonText}>
+                          ↑ Na igrišče
+                        </Text>
+                      </Pressable>
+                    ) : null}
+
+                    {(isStarter || isBench) && onRemoveFromLineup ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={onRemoveFromLineup}
+                        style={({ pressed }) => [
+                          styles.lineupButton,
+                          styles.removeLineupButton,
+                          pressed && styles.buttonPressed,
+                        ]}
+                      >
+                        <Text style={styles.removeLineupButtonText}>
+                          Odstrani iz postave
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
             ) : null}
 
@@ -485,6 +527,9 @@ const styles = StyleSheet.create({
   statusDotBench: {
     backgroundColor: colors.gold,
   },
+  statusDotUnassigned: {
+    backgroundColor: colors.textSecondary,
+  },
   lineupStatusText: {
     fontSize: 13,
     fontWeight: '700',
@@ -528,6 +573,15 @@ const styles = StyleSheet.create({
   },
   promoteActionButtonText: {
     color: colors.accentDark,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  removeLineupButton: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+  },
+  removeLineupButtonText: {
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },

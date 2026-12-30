@@ -1,18 +1,48 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getPositionOption } from '../features/players/constants';
-import { Player } from '../types/player';
+import { Player, PlayerLineupStatus } from '../types/player';
 import { colors, radii, spacing } from '../utils/theme';
 
 interface PlayerCardProps {
   player: Player;
+  lineupStatus?: PlayerLineupStatus;
+  lineupSlotLabel?: string | null;
   onEdit: (player: Player) => void;
   onDelete: (player: Player) => void;
 }
 
-export function PlayerCard({ player, onEdit, onDelete }: PlayerCardProps) {
+export function PlayerCard({
+  player,
+  lineupStatus,
+  lineupSlotLabel,
+  onEdit,
+  onDelete,
+}: PlayerCardProps) {
   const position = getPositionOption(player.position);
   const fullName = `${player.firstName} ${player.lastName}`;
+  const statusMeta =
+    lineupStatus === 'pitch'
+      ? {
+          label: lineupSlotLabel
+            ? `V postavi · ${lineupSlotLabel}`
+            : 'V postavi',
+          style: styles.statusPitch,
+          textStyle: styles.statusPitchText,
+        }
+      : lineupStatus === 'bench'
+        ? {
+            label: 'Na klopi',
+            style: styles.statusBench,
+            textStyle: styles.statusBenchText,
+          }
+        : lineupStatus === 'unassigned'
+          ? {
+              label: 'Ni v postavi',
+              style: styles.statusUnassigned,
+              textStyle: styles.statusUnassignedText,
+            }
+          : null;
 
   return (
     <View style={styles.card}>
@@ -37,6 +67,13 @@ export function PlayerCard({ player, onEdit, onDelete }: PlayerCardProps) {
                 {position.shortLabel} · {position.label}
               </Text>
             </View>
+            {statusMeta ? (
+              <View style={[styles.statusBadge, statusMeta.style]}>
+                <Text style={[styles.statusBadgeText, statusMeta.textStyle]}>
+                  {statusMeta.label}
+                </Text>
+              </View>
+            ) : null}
           </View>
           {player.notes ? (
             <Text style={styles.notes} numberOfLines={2}>
@@ -138,6 +175,37 @@ const styles = StyleSheet.create({
   positionText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  statusBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  statusBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  statusPitch: {
+    backgroundColor: colors.accentSoft,
+    borderColor: 'rgba(22, 101, 52, 0.22)',
+  },
+  statusPitchText: {
+    color: colors.accentDark,
+  },
+  statusBench: {
+    backgroundColor: colors.goldSoft,
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  statusBenchText: {
+    color: '#92400E',
+  },
+  statusUnassigned: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+  },
+  statusUnassignedText: {
+    color: colors.textSecondary,
   },
   notes: {
     fontSize: 13,

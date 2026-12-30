@@ -9,13 +9,17 @@ import {
 } from 'react-native';
 
 import { InfoCard } from '../components/InfoCard';
+import { getFormation } from '../features/lineups/formations';
 import { formatPlayerCount } from '../features/players/constants';
 import { PlannedModule } from '../types/app';
+import { FormationId } from '../types/player';
 import { colors, radii, spacing } from '../utils/theme';
 
 interface HomeScreenProps {
   playerCount: number;
+  formationId: FormationId;
   onOpenPlayers: () => void;
+  onOpenLineups: () => void;
 }
 
 const PLANNED_MODULES: PlannedModule[] = [
@@ -23,15 +27,15 @@ const PLANNED_MODULES: PlannedModule[] = [
     id: 'players',
     code: 'IG',
     title: 'Igralci',
-    description: 'Urejanje seznama igralcev, številk dresov, igralnih položajev in opomb.',
+    description: 'Seznam vseh igralcev, dodajanje, urejanje številk dresov, igralnih položajev in opomb.',
     status: 'Na voljo',
   },
   {
     id: 'lineups',
     code: 'PO',
     title: 'Postave',
-    description: 'Sestavljanje začetnih postav v formacijah 4-4-2, 4-3-3 in 3-5-2.',
-    status: 'V načrtu',
+    description: 'Taktična tabla z igriščem, 6 formacijami, začetno enajsterico, klopjo in menjavami.',
+    status: 'Na voljo',
   },
   {
     id: 'tactics',
@@ -51,7 +55,14 @@ const PLANNED_MODULES: PlannedModule[] = [
 
 const TOP_INSET = Platform.OS === 'android' ? (NativeStatusBar.currentHeight ?? 24) : 48;
 
-export function HomeScreen({ playerCount, onOpenPlayers }: HomeScreenProps) {
+export function HomeScreen({
+  playerCount,
+  formationId,
+  onOpenPlayers,
+  onOpenLineups,
+}: HomeScreenProps) {
+  const formationLabel = getFormation(formationId).label;
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -82,20 +93,37 @@ export function HomeScreen({ playerCount, onOpenPlayers }: HomeScreenProps) {
               </Text>
             </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Odpri modul Igralci"
-              onPress={onOpenPlayers}
-              style={({ pressed }) => [
-                styles.heroCta,
-                pressed && styles.heroCtaPressed,
-              ]}
-            >
-              <Text style={styles.heroCtaText}>Odpri Igralce</Text>
-              <Text style={styles.heroCtaMeta}>
-                {formatPlayerCount(playerCount)} →
-              </Text>
-            </Pressable>
+            <View style={styles.heroActionsRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Odpri modul Igralci"
+                onPress={onOpenPlayers}
+                style={({ pressed }) => [
+                  styles.heroCta,
+                  pressed && styles.heroCtaPressed,
+                ]}
+              >
+                <Text style={styles.heroCtaText}>Igralci</Text>
+                <Text style={styles.heroCtaMeta}>
+                  {formatPlayerCount(playerCount)} →
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Odpri modul Postave"
+                onPress={onOpenLineups}
+                style={({ pressed }) => [
+                  styles.heroSecondaryCta,
+                  pressed && styles.heroCtaPressed,
+                ]}
+              >
+                <Text style={styles.heroSecondaryCtaText}>Postave</Text>
+                <Text style={styles.heroSecondaryCtaMeta}>
+                  {formationLabel} →
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
 
@@ -103,14 +131,16 @@ export function HomeScreen({ playerCount, onOpenPlayers }: HomeScreenProps) {
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Moduli aplikacije</Text>
             <Text style={styles.sectionSubtitle}>
-              Modul Igralci je pripravljen za uporabo; preostale module bomo
-              dodajali postopoma.
+              Modula Igralci in Postave sta pripravljena za uporabo; preostale
+              module bomo dodajali postopoma.
             </Text>
           </View>
 
           <View style={styles.cardList}>
             {PLANNED_MODULES.map((moduleItem) => {
               const isPlayersModule = moduleItem.id === 'players';
+              const isLineupsModule = moduleItem.id === 'lineups';
+              const isAvailable = isPlayersModule || isLineupsModule;
               return (
                 <InfoCard
                   key={moduleItem.id}
@@ -118,12 +148,20 @@ export function HomeScreen({ playerCount, onOpenPlayers }: HomeScreenProps) {
                   title={moduleItem.title}
                   description={moduleItem.description}
                   status={moduleItem.status}
-                  active={isPlayersModule}
-                  onPress={isPlayersModule ? onOpenPlayers : undefined}
+                  active={isAvailable}
+                  onPress={
+                    isPlayersModule
+                      ? onOpenPlayers
+                      : isLineupsModule
+                        ? onOpenLineups
+                        : undefined
+                  }
                   actionLabel={
                     isPlayersModule
                       ? `Odpri modul · ${formatPlayerCount(playerCount)} →`
-                      : undefined
+                      : isLineupsModule
+                        ? `Odpri modul · ${formationLabel} →`
+                        : undefined
                   }
                 />
               );
@@ -238,14 +276,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  heroCta: {
+  heroActionsRow: {
     marginTop: spacing.xs,
-    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  heroCta: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.xs,
     backgroundColor: colors.accent,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 11,
+    borderRadius: radii.sm,
+  },
+  heroSecondaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    backgroundColor: colors.pitchMid,
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.5)',
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
     borderRadius: radii.sm,
@@ -263,6 +317,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     opacity: 0.82,
+  },
+  heroSecondaryCtaText: {
+    color: colors.textOnDark,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  heroSecondaryCtaMeta: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
   },
   section: {
     paddingHorizontal: spacing.lg,

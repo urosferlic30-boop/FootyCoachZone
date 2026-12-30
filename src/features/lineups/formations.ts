@@ -338,3 +338,179 @@ export function removePlayerFromPitch(
     [sourceSlotId]: null,
   };
 }
+
+export function getPitchPlayerIdSet(lineup: LineupAssignments): Set<number> {
+  const ids = new Set<number>();
+  for (const playerId of Object.values(lineup)) {
+    if (playerId !== null) {
+      ids.add(playerId);
+    }
+  }
+  return ids;
+}
+
+export function createInitialBenchIds(
+  players: Player[],
+  lineup: LineupAssignments
+): number[] {
+  const starterIds = getPitchPlayerIdSet(lineup);
+  return players
+    .filter((player) => !starterIds.has(player.id))
+    .map((player) => player.id);
+}
+
+/**
+ * Ensures benchIds contain only valid existing players who are not on the pitch,
+ * with no duplicate entries.
+ */
+export function sanitizeBenchIds(
+  lineup: LineupAssignments,
+  benchIds: number[],
+  players: Player[]
+): number[] {
+  const validPlayerIds = new Set(players.map((player) => player.id));
+  const starterIds = getPitchPlayerIdSet(lineup);
+  const seen = new Set<number>();
+  const sanitized: number[] = [];
+
+  for (const id of benchIds) {
+    if (validPlayerIds.has(id) && !starterIds.has(id) && !seen.has(id)) {
+      seen.add(id);
+      sanitized.push(id);
+    }
+  }
+
+  return sanitized;
+}
+
+/**
+ * Places a player (pitch, bench, or unassigned) into targetSlotId without
+ * duplicating them across the pitch or bench.
+ */
+export function assignPlayerToSlotWithBench(
+  lineup: LineupAssignments,
+  benchIds: number[],
+  playerId: number,
+  targetSlotId: string
+): { lineup: LineupAssignments; benchIds: number[] } {
+  const sourceSlotId = findSlotIdByPlayerId(lineup, playerId);
+  if (sourceSlotId === targetSlotId) {
+    return {
+      lineup,
+      benchIds: benchIds.filter((id) => id !== playerId),
+    };
+  }
+
+  const nextLineup: LineupAssignments = { ...lineup };
+  const displacedPlayerId = nextLineup[targetSlotId] ?? null;
+  let nextBenchIds = benchIds.filter((id) => id !== playerId);
+
+  if (sourceSlotId !== null) {
+    // Player already on pitch -> swap positions on pitch
+    nextLineup[sourceSlotId] = displacedPlayerId;
+    nextLineup[targetSlotId] = playerId;
+    if (displacedPlayerId !== null) {
+      nextBenchIds = nextBenchIds.filter((id) => id !== displacedPlayerId);
+    }
+  } else {
+    // Player from bench or unassigned -> move into target slot; displaced goes to bench
+    nextLineup[targetSlotId] = playerId;
+    if (
+      displacedPlayerId !== null &&
+      displacedPlayerId !== playerId &&
+      !nextBenchIds.includes(displacedPlayerId)
+    ) {
+      nextBenchIds = [...nextBenchIds, displacedPlayerId];
+    }
+  }
+
+  return { lineup: nextLineup, benchIds: nextBenchIds };
+}
+
+/**
+ * Moves a player from the pitch (or unassigned pool) onto the bench without duplicates.
+ */
+export function assignPlayerToBench(
+  lineup: LineupAssignments,
+  benchIds: number[],
+  playerId: number
+): { lineup: LineupAssignments; benchIds: number[] } {
+  const nextLineup = removePlayerFromPitch(lineup, playerId);
+  const nextBenchIds = benchIds.includes(playerId)
+    ? benchIds
+    : [...benchIds, playerId];
+
+  return { lineup: nextLineup, benchIds: nextBenchIds };
+}
+
+/**
+ * Swaps two players across pitch and/or bench while preserving order and preventing duplicates.
+ */
+export function swapPlayersWithBench(
+  lineup: LineupAssignments,
+  benchIds: number[],
+  firstPlayerId: number,
+  secondPlayerId: number
+): { lineup: LineupAssignments; benchIds: number[] } {
+  if (firstPlayerId === secondPlayerId) {
+    return { lineup, benchIds };
+  }
+
+  const firstSlot = findSlotIdByPlayerId(lineup, firstPlayerId);
+  const secondSlot = findSlotIdByPlayerId(lineup, secondPlayerId);
+  const firstBenchIndex = benchIds.indexOf(firstPlayerId);
+  const secondBenchIndex = benchIds.indexOf(secondPlayerId);
+
+  const nextLineup: LineupAssignments = { ...lineup };
+  let nextBenchIds = [...benchIds];
+
+  if (firstSlot !== null && secondSlot !== null) {
+    nextLineup[firstSlot] = secondPlayerId;
+    nextLineup[secondSlot] = firstPlayerId;
+  } else if (firstSlot !== null && secondSlot === null) {
+    nextLineup[firstSlot] = secondPlayerId;
+    if (secondBenchIndex !== -1) {
+      nextBenchIds[secondBenchIndex] = firstPlayerId;
+    } else if (!nextBenchIds.includes(firstPlayerId)) {
+      nextBenchIds.push(firstPlayerId);
+    }
+  } else if (firstSlot === null && secondSlot !== null) {
+    nextLineup[secondSlot] = firstPlayerId;
+    if (firstBenchIndex !== -1) {
+      nextBenchIds[firstBenchIndex] = secondPlayerId;
+    } else if (!nextBenchIds.includes(secondPlayerId)) {
+      nextBenchIds.push(secondPlayerId);
+    }
+  } else if (firstBenchIndex !== -1 && secondBenchIndex !== -1) {
+    nextBenchIds[firstBenchIndex] = secondPlayerId;
+    nextBenchIds[secondBenchIndex] = firstPlayerId;
+  } else if (firstBenchIndex !== -1) {
+    nextBenchIds[firstBenchIndex] = secondPlayerId;
+  } else if (secondBenchIndex !== -1) {
+    nextBenchIds[secondBenchIndex] = firstPlayerId;
+  }
+
+  // Ensure uniqueness defensively
+  nextBenchIds = nextBenchIds.filter(
+    (id, index, arr) =>
+      arr.indexOf(id) === index &&
+      id !== nextLineup[firstSlot ?? ''] &&
+      id !== nextLineup[secondSlot ?? '']
+  );
+
+  return { lineup: nextLineup, benchIds: nextBenchIds };
+}
+
+/**
+ * Removes a player from both the pitch and bench while keeping them in the squad roster.
+ */
+export function removePlayerFromLineupAndBench(
+  lineup: LineupAssignments,
+  benchIds: number[],
+  playerId: number
+): { lineup: LineupAssignments; benchIds: number[] } {
+  return {
+    lineup: removePlayerFromPitch(lineup, playerId),
+    benchIds: benchIds.filter((id) => id !== playerId),
+  };
+}
